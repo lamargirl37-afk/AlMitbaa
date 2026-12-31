@@ -40,6 +40,41 @@ jobs:
           npx cap add android
           npx cap sync android
 
+      - name: Inject Native Android PrintManager Bridge
+        run: |
+          MAIN_ACT=$(find android/app/src/main/java -name "MainActivity.java")
+          cat << 'EOF' > $MAIN_ACT
+          package com.jihad.almitbaa;
+
+          import android.content.Context;
+          import android.os.Bundle;
+          import android.print.PrintAttributes;
+          import android.print.PrintDocumentAdapter;
+          import android.print.PrintManager;
+          import android.webkit.JavascriptInterface;
+          import android.webkit.WebView;
+          import com.getcapacitor.BridgeActivity;
+
+          public class MainActivity extends BridgeActivity {
+              @Override
+              public void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+                  WebView webView = getBridge().getWebView();
+                  webView.addJavascriptInterface(new Object() {
+                      @JavascriptInterface
+                      public void printPage() {
+                          runOnUiThread(() -> {
+                              PrintManager printManager = (PrintManager) getSystemService(Context.PRINT_SERVICE);
+                              PrintDocumentAdapter printAdapter = webView.createPrintDocumentAdapter("AlMitbaa_Document");
+                              printManager.print("AlMitbaa_Job", printAdapter, new PrintAttributes.Builder().build());
+                          });
+                      }
+                  }, "AndroidPrint");
+              }
+          }
+          EOF
+          sed -i 's/window.print();/if(window.AndroidPrint){window.AndroidPrint.printPage();}else{window.print();}/g' android/app/src/main/assets/public/app.js
+
       - name: Add Bluetooth and USB Permissions
         run: |
           MANIFEST="android/app/src/main/AndroidManifest.xml"
