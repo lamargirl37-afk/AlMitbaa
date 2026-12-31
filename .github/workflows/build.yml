@@ -19,6 +19,8 @@ jobs:
           mkdir -p www
           find temp_extract -maxdepth 2 -type f \( -name "index.html" -o -name "style.css" -o -name "app.js" -o -name "printer-engine.js" -o -name "manifest.json" \) -exec mv {} www/ \;
           find temp_extract -maxdepth 2 -type f \( -name "package.json" -o -name "capacitor.config.json" \) -exec mv {} ./ \;
+          sed -i '/cordova-plugin-printer/d' package.json
+          sed -i 's/"@capacitor-community\/bluetooth-le": "\^6.0.0",/"@capacitor-community\/bluetooth-le": "\^6.0.0"/' package.json
           chmod 644 package.json capacitor.config.json www/*
 
       - name: Setup Node.js
