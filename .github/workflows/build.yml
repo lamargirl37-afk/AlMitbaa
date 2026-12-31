@@ -1,0 +1,54 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Unzip project files
+        run: |
+          unzip -o endcomp.zip -d temp_extract
+          mkdir -p www
+          find temp_extract -maxdepth 2 -type f \( -name "index.html" -o -name "style.css" -o -name "app.js" -o -name "printer-engine.js" -o -name "manifest.json" \) -exec mv {} www/ \;
+          find temp_extract -maxdepth 2 -type f \( -name "package.json" -o -name "capacitor.config.json" \) -exec mv {} ./ \;
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Install Capacitor and Add Android
+        run: |
+          npm install
+          npx cap add android
+          npx cap sync android
+
+      - name: Add Bluetooth and USB Permissions
+        run: |
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          sed -i 's/<uses-permission android:name="android.permission.INTERNET" \/>/<uses-permission android:name="android.permission.INTERNET" \/>\n    <uses-permission android:name="android.permission.BLUETOOTH" \/>\n    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" \/>\n    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" \/>\n    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" \/>\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" \/>\n    <uses-feature android:name="android.hardware.usb.host" android:required="false" \/>/' $MANIFEST
+
+      - name: Build Debug APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: AlMitbaa-App
+          path: android/app/build/outputs/apk/debug/app-debug.apk
